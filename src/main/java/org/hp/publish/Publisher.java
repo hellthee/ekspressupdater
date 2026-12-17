@@ -82,6 +82,8 @@ public final class Publisher extends JFrame {
     private List<ReleaseBuilder.Candidate> appScan = new ArrayList<ReleaseBuilder.Candidate>();
     /** The client folder of the Set tab, or null. */
     private Path setDir;
+    /** The set's output folder chosen by the user (set.txt "out"), or null for the default. */
+    private Path setOutDir;
     /** Application output folder (from the project's app.txt, or project\\upload). */
     private Path appOutDir;
     /** The client the set's version was last suggested for. */
@@ -149,6 +151,9 @@ public final class Publisher extends JFrame {
         appBuildLabel = new javax.swing.JLabel();
         buildField = new javax.swing.JTextField();
         browseButton = new javax.swing.JButton();
+        appOutLabel = new javax.swing.JLabel();
+        appOutField = new javax.swing.JTextField();
+        appOutButton = new javax.swing.JButton();
         appBaseLabel = new javax.swing.JLabel();
         appBaseField = new javax.swing.JTextField();
         uiNameLabel = new javax.swing.JLabel();
@@ -179,6 +184,9 @@ public final class Publisher extends JFrame {
         setFolderLabel = new javax.swing.JLabel();
         setFolderField = new javax.swing.JTextField();
         setBrowseButton = new javax.swing.JButton();
+        setOutLabel = new javax.swing.JLabel();
+        setOutField = new javax.swing.JTextField();
+        setOutButton = new javax.swing.JButton();
         setUrlLabel = new javax.swing.JLabel();
         setUrlField = new javax.swing.JTextField();
         setNameLabel = new javax.swing.JLabel();
@@ -364,6 +372,31 @@ public final class Publisher extends JFrame {
         gridBagConstraints.insets = new java.awt.Insets(3, 0, 3, 6);
         appForm.add(notesScroll, gridBagConstraints);
 
+        appOutLabel.setText("Output folder");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 7;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.EAST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 0, 3, 8);
+        appForm.add(appOutLabel, gridBagConstraints);
+
+        appOutField.setEditable(false);
+        appOutField.setToolTipText("Where Create setup writes the release (app.txt and files); saved in the project's app.txt");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 7;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(3, 0, 3, 6);
+        appForm.add(appOutField, gridBagConstraints);
+
+        appOutButton.setText("Browse...");
+        appOutButton.addActionListener(this::appOutButtonActionPerformed);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 2;
+        gridBagConstraints.gridy = 7;
+        appForm.add(appOutButton, gridBagConstraints);
+
         appPanel.add(appForm, java.awt.BorderLayout.NORTH);
 
         appList.setBorder(javax.swing.BorderFactory.createEmptyBorder(4, 12, 4, 12));
@@ -509,6 +542,31 @@ public final class Publisher extends JFrame {
         gridBagConstraints.insets = new java.awt.Insets(3, 0, 3, 6);
         setForm.add(setNotesScroll, gridBagConstraints);
 
+        setOutLabel.setText("Output folder");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 0;
+        gridBagConstraints.gridy = 5;
+        gridBagConstraints.anchor = java.awt.GridBagConstraints.EAST;
+        gridBagConstraints.insets = new java.awt.Insets(3, 0, 3, 8);
+        setForm.add(setOutLabel, gridBagConstraints);
+
+        setOutField.setEditable(false);
+        setOutField.setToolTipText("Where Create setup writes this client's set; saved in the client folder's set.txt");
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 1;
+        gridBagConstraints.gridy = 5;
+        gridBagConstraints.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        gridBagConstraints.weightx = 1.0;
+        gridBagConstraints.insets = new java.awt.Insets(3, 0, 3, 6);
+        setForm.add(setOutField, gridBagConstraints);
+
+        setOutButton.setText("Browse...");
+        setOutButton.addActionListener(this::setOutButtonActionPerformed);
+        gridBagConstraints = new java.awt.GridBagConstraints();
+        gridBagConstraints.gridx = 2;
+        gridBagConstraints.gridy = 5;
+        setForm.add(setOutButton, gridBagConstraints);
+
         setPanel.add(setForm, java.awt.BorderLayout.NORTH);
 
         setList.setBorder(javax.swing.BorderFactory.createEmptyBorder(4, 12, 4, 12));
@@ -614,6 +672,87 @@ public final class Publisher extends JFrame {
         table.getColumnModel().getColumn(5).setCellRenderer(new NoteRenderer());
     }
 
+    private void appOutButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_appOutButtonActionPerformed
+        Path chosen = chooseOutDir(appOutDir, appBaseField.getText());
+        if (chosen != null) {
+            appOutDir = chosen;
+            appOutField.setText(chosen.toString());
+            versionField.setText(suggestedVersion(chosen));
+            appLastLabel.setText(lastSetupText(chosen));
+            append("Output folder of the application: " + chosen
+                    + " (saved in the project's app.txt with the next setup)");
+            refreshFooter();
+        }
+    }//GEN-LAST:event_appOutButtonActionPerformed
+
+    private void setOutButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_setOutButtonActionPerformed
+        if (setDir == null) {
+            warn("Choose the client's folder first.");
+            return;
+        }
+        Path chosen = chooseOutDir(outDir(SET), setUrlField.getText());
+        if (chosen != null) {
+            setOutDir = chosen;
+            setClientShown = "";
+            append("Output folder of the set: " + chosen
+                    + " (saved in the client folder's set.txt with the next setup)");
+            setUrlChanged(true);
+        }
+    }//GEN-LAST:event_setOutButtonActionPerformed
+
+    /** Lets the user choose an output folder; null when cancelled or not confirmed. */
+    private Path chooseOutDir(Path current, String url) {
+        JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle("Choose the folder the setup is written to");
+        fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        if (current != null) {
+            File f = current.toFile();
+            fc.setCurrentDirectory(f.isDirectory() ? f : f.getParentFile());
+        }
+        if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
+            return null;
+        }
+        Path chosen = fc.getSelectedFile().toPath().toAbsolutePath().normalize();
+        return outDirAccepted(chosen, url) ? chosen : null;
+    }
+
+    /**
+     * True unless {@code out} already holds the release of something else (another download
+     * URL) and the user does not confirm: writing there would replace that release, and the
+     * list of changes for customers would be compared with it.
+     */
+    private boolean outDirAccepted(Path out, String url) {
+        UpdateManifest there;
+        try {
+            Path live = out == null ? null : out.resolve(UpdateConfig.APP_TXT);
+            if (live == null || !Files.isRegularFile(live)) {
+                return true;
+            }
+            there = ReleaseBuilder.readConfig(live);
+        } catch (Exception e) {
+            return true; // not a release we can read
+        }
+        String a = there.appBase() == null ? "" : there.appBase().trim();
+        String b = url == null ? "" : url.trim();
+        while (a.endsWith("/")) {
+            a = a.substring(0, a.length() - 1);
+        }
+        while (b.endsWith("/")) {
+            b = b.substring(0, b.length() - 1);
+        }
+        if (a.isEmpty() || b.isEmpty() || a.equalsIgnoreCase(b)) {
+            return true;
+        }
+        String what = (there.uiName() == null ? "" : there.uiName() + " ")
+                + (there.version() == null ? "" : there.version() + " ") + "(" + there.appBase() + ")";
+        int answer = JOptionPane.showConfirmDialog(this, out + "\nalready holds the release of " + what
+                + ",\nnot of " + url.trim() + ".\n\nWriting this setup there replaces that release, and"
+                + " the list of changes for customers is compared with it.\n\nUse this folder anyway?",
+                "Output folder belongs to another release", JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE);
+        return answer == JOptionPane.YES_OPTION;
+    }
+
     private void browseButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_browseButtonActionPerformed
         JFileChooser fc = new JFileChooser();
         fc.setDialogTitle("Choose the folder holding your application jar (usually dist)");
@@ -715,6 +854,7 @@ public final class Publisher extends JFrame {
                 appFiles.clear();
                 setFiles.clear();
                 setDir = null;
+                setOutDir = null;
                 setFolderField.setText("");
             }
             refreshAppFiles();
@@ -774,6 +914,7 @@ public final class Publisher extends JFrame {
             setClientShown = "";
             setUrlChanged(true);
             appLastLabel.setText(lastSetupText(appOutDir));
+            appOutField.setText(appOutDir.toString());
             refreshFooter();
             if (otherProject) {
                 List<String> clients = clientFolders();
@@ -864,6 +1005,7 @@ public final class Publisher extends JFrame {
                 }
                 setUrlField.setText(sc == null || sc.url == null ? "" : sc.url);
                 setNameField.setText(sc == null || sc.name == null ? "" : sc.name);
+                setOutDir = sc == null || sc.out == null || sc.out.isEmpty() ? null : Paths.get(sc.out);
                 if (sc != null) {
                     for (String ex : sc.exclude) {
                         setFiles.setTicked(ex, false);
@@ -883,21 +1025,15 @@ public final class Publisher extends JFrame {
     /** The set's address changed: its output folder, and (once settled) its version. */
     private void setUrlChanged(boolean settled) {
         Path out = outDir(SET);
-        setLastLabel.setText(out == null ? " " : lastSetupText(out) + "   output: "
-                + displayPath(out));
+        setLastLabel.setText(out == null ? " " : lastSetupText(out));
+        setOutField.setText(out == null ? "" : out.toString());
         String client = clientOf(setUrlField.getText());
         if (settled && out != null && !client.equals(setClientShown)) {
             setClientShown = client;
             setVersionField.setText(suggestedVersion(out));
-            setLastLabel.setText(lastSetupText(out) + "   output: " + displayPath(out));
+            setLastLabel.setText(lastSetupText(out));
         }
         refreshFooter();
-    }
-
-    private String displayPath(Path out) {
-        Path project = lastBuildDir == null ? null : lastBuildDir.toAbsolutePath().getParent();
-        return project != null && out.startsWith(project) ? project.relativize(out).toString()
-                : out.toString();
     }
 
     /** "last setup: 1.0.3", from the release in that output folder. */
@@ -939,6 +1075,9 @@ public final class Publisher extends JFrame {
     private Path outDir(int side) {
         if (side == APP) {
             return appOutDir;
+        }
+        if (setOutDir != null) {
+            return setOutDir;
         }
         String client = clientOf(setUrlField.getText());
         if (lastBuildDir == null || client.isEmpty()) {
@@ -1000,6 +1139,9 @@ public final class Publisher extends JFrame {
         }
         if (filesOf(side).count() == 0) {
             warn("No file is ticked in the " + sideName(side) + " tab.");
+            return;
+        }
+        if (!outDirAccepted(o.outDir, side == SET ? setUrlField.getText() : appBaseField.getText())) {
             return;
         }
         try {
@@ -1210,6 +1352,7 @@ public final class Publisher extends JFrame {
         s.url = setUrlField.getText().trim();
         s.name = setNameField.getText().trim();
         s.exclude.addAll(setFiles.notPublished());
+        s.out = setOutDir == null ? null : setOutDir.toString();
         return s;
     }
 
@@ -1240,6 +1383,8 @@ public final class Publisher extends JFrame {
     static final class SetConfig {
         String url;
         String name;
+        /** Output folder chosen in the Set tab, or null for upload-set\\CLIENT. */
+        String out;
         final List<String> exclude = new ArrayList<String>();
 
         String toText() {
@@ -1251,6 +1396,9 @@ public final class Publisher extends JFrame {
             }
             if (name != null && !name.isEmpty()) {
                 sb.append("ui.name = ").append(name).append('\n');
+            }
+            if (out != null && !out.isEmpty()) {
+                sb.append("out = ").append(out).append('\n');
             }
             for (String f : exclude) {
                 sb.append("exclude = ").append(f).append('\n');
@@ -1278,6 +1426,8 @@ public final class Publisher extends JFrame {
                     c.name = value;
                 } else if ("exclude".equals(key) && !value.isEmpty()) {
                     c.exclude.add(value);
+                } else if ("out".equals(key)) {
+                    c.out = value;
                 }
             }
             return c;
@@ -1724,6 +1874,9 @@ public final class Publisher extends JFrame {
     private javax.swing.Box.Filler appVersionGap;
     private javax.swing.Box.Filler appVersionGlue;
     private javax.swing.JPanel appVersionPanel;
+    private javax.swing.JButton appOutButton;
+    private javax.swing.JTextField appOutField;
+    private javax.swing.JLabel appOutLabel;
     private javax.swing.JButton browseButton;
     private javax.swing.JTextField buildField;
     private javax.swing.JPanel buttons;
@@ -1747,6 +1900,9 @@ public final class Publisher extends JFrame {
     private javax.swing.JProgressBar progress;
     private javax.swing.JPanel progressPanel;
     private javax.swing.JButton setBrowseButton;
+    private javax.swing.JButton setOutButton;
+    private javax.swing.JTextField setOutField;
+    private javax.swing.JLabel setOutLabel;
     private javax.swing.JButton setCheckAll;
     private javax.swing.JTextField setFolderField;
     private javax.swing.JLabel setFolderLabel;
